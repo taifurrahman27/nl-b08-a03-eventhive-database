@@ -53,6 +53,22 @@ WHERE category = 'tech'
 ORDER BY date ASC, id ASC;
 
 -- Query 4
+--Calculate confirmed bookings, tickets sold, and revenue
+
+SELECT
+    e.id AS event_id,
+    e.title,
+    COUNT(b.id) AS confirmed_bookings,
+    SUM(b.tickets_booked) AS tickets_sold,
+    SUM(b.total_price) AS revenue
+FROM events e
+INNER JOIN bookings b
+    ON e.id = b.event_id
+WHERE b.status = 'confirmed'
+GROUP BY e.id, e.title
+HAVING COUNT(b.id) > 2
+ORDER BY revenue DESC, e.id ASC;
+
 
 
 
