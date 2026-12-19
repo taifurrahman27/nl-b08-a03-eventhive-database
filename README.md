@@ -6,9 +6,7 @@
 
 ## 1. Project Overview
 
-EventHive is an event booking system database designed to manage users, events, and ticket bookings. The database allows organizers to create events and users to book tickets for events.
-
-The system allows organizers to create events and users to book tickets for events. It maintains booking history, tracks available seats, and calculates ticket sales and revenue.
+EventHive is an event booking system database designed to manage users, events, and ticket bookings. It allows organizers to create events and users to book tickets. The database maintains booking history, tracks available seats, and supports ticket sales and revenue reporting.
 
 The database consists of three relational tables: `users`, `events`, and `bookings`.
 
@@ -33,8 +31,9 @@ The database consists of three relational tables: `users`, `events`, and `bookin
 - Cancelling a booking restores the seats without deleting the booking record.
 - Cancelled bookings are excluded from ticket sales and revenue.
 - Booking totals are calculated using the ticket price at the time of booking. Later price changes do not affect previous bookings.
-- All tables have automatically populated `created_at` and `updated_at` timestamps.
-- The `updated_at` timestamp is refreshed whenever a row changes.
+- All tables have `created_at` and `updated_at` timestamp fields with default values.
+
+**Note:** Rules such as verifying an organizer's role, preventing an organizer from booking their own event, updating seat availability, and preserving the original booking price require appropriate application-level logic. They are not enforced by the foreign keys alone.
 
 ## 3. Database Tables and Attributes
 
@@ -65,7 +64,7 @@ The `events` table stores event details, ticket prices, seat availability, and o
 | description     | TEXT          | NOT NULL                                  |
 | category        | VARCHAR(50)   | NOT NULL                                  |
 | date            | TIMESTAMPTZ   | NOT NULL                                  |
-| location        | VARCHAR(255)  | NOT NULL                                  |
+| location        | VARCHAR(200)  | NOT NULL                                  |
 | total_seats     | INTEGER       | NOT NULL, CHECK > 0                       |
 | available_seats | INTEGER       | NOT NULL, CHECK between 0 and total_seats |
 | price           | NUMERIC(10,2) | NOT NULL, CHECK >= 0                      |
@@ -79,7 +78,7 @@ The `events` table stores event details, ticket prices, seat availability, and o
 
 - Available seats initially equal total seats.
 - Each event must have one organizer.
-- The organizer must have the `organizer` role.
+- The organizer must have the `organizer` role. This role requirement needs application-level validation.
 
 ### 3.3 Bookings Table
 
@@ -110,6 +109,8 @@ The `bookings` table stores ticket booking records and payment totals.
 - Confirmed bookings reduce available seats.
 - Cancelled bookings restore available seats.
 - The original booking total is preserved even if the event price changes.
+
+These booking rules require application-level logic.
 
 ## 4. Table Relationships
 
@@ -229,9 +230,8 @@ The viva video contains answers to all four assignment questions.
 **Video Link:**
 
 ---//---
-
 ---//---
-
+---//---
 ---//---
 
 The four questions cover:
