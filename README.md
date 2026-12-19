@@ -1,37 +1,40 @@
-# EventHive — Event Booking System Database
+# EventHive — Database Design & SQL Queries
 
-**Assignment:** B8A3 — Assignment 3  
 **Batch:** 8  
-**Technology:** PostgreSQL
+**Assignment:** 3  
+**Database:** PostgreSQL
 
 ## 1. Project Overview
 
 EventHive is an event booking system database designed to manage users, events, and ticket bookings. The database allows organizers to create events and users to book tickets for events.
 
-The database contains three main tables: `users`, `events`, and `bookings`. These tables are connected through primary keys and foreign keys to maintain data consistency and relationships.
+The system allows organizers to create events and users to book tickets for events. It maintains booking history, tracks available seats, and calculates ticket sales and revenue.
 
-The project focuses on database design, entity relationships, constraints, and SQL queries using PostgreSQL.
+The database consists of three relational tables: `users`, `events`, and `bookings`.
 
 ## 2. Design Considerations
 
-The following considerations were followed while designing the database:
-
 - Each user has a unique email address.
 - Users can have two roles: `attendee` and `organizer`. The default role is `attendee`.
-- Both attendees and organizers can book events, but organizers cannot book their own events.
+- Both attendees and organizers can book tickets.
+- An organizer cannot book their own events.
 - Each event belongs to exactly one organizer.
 - Different events can have the same title.
 - Every event starts with all its seats available.
 - Event capacity must be greater than zero.
-- Available seats cannot be negative or exceed total seats.
-- Ticket prices cannot be negative and are stored with two decimal places.
-- A booking must contain at least one ticket.
-- A booking can have two statuses: `confirmed` and `cancelled`.
+- Available seats must remain between zero and total capacity.
+- Ticket prices can be zero but cannot be negative.
+- Monetary values use `NUMERIC(10,2)`.
+- Every booking must reserve at least one ticket.
+- A user can book the same event multiple times.
+- A booking starts with `confirmed` status and can change to `cancelled`.
+- Only `confirmed` and `cancelled` statuses are allowed.
 - Confirmed bookings reduce available seats.
-- Cancelling a booking restores the available seats without deleting the booking record.
-- Cancelled bookings are excluded from ticket sales and revenue calculations.
-- The booking total is stored at booking time, so later ticket price changes do not affect previous bookings.
-- All tables contain automatically populated `created_at` and `updated_at` timestamps. The `updated_at` value is refreshed whenever a record changes.
+- Cancelling a booking restores the seats without deleting the booking record.
+- Cancelled bookings are excluded from ticket sales and revenue.
+- Booking totals are calculated using the ticket price at the time of booking. Later price changes do not affect previous bookings.
+- All tables have automatically populated `created_at` and `updated_at` timestamps.
+- The `updated_at` timestamp is refreshed whenever a row changes.
 
 ## 3. Database Tables and Attributes
 
@@ -41,23 +44,23 @@ The `users` table stores information about attendees and event organizers.
 
 | Attribute  | Data Type    | Constraints                         |
 | ---------- | ------------ | ----------------------------------- |
-| id         | INTEGER      | Primary Key, Auto Increment         |
+| id         | INTEGER      | PK, Identity                        |
 | name       | VARCHAR(100) | NOT NULL                            |
 | email      | VARCHAR(150) | NOT NULL, UNIQUE                    |
-| password   | VARCHAR(255) | NOT NULL                            |
+| password   | VARCHAR(255) | NOT NULL, Hashed                    |
 | role       | VARCHAR(20)  | NOT NULL, DEFAULT 'attendee', CHECK |
 | created_at | TIMESTAMPTZ  | NOT NULL, DEFAULT NOW()             |
 | updated_at | TIMESTAMPTZ  | NOT NULL, DEFAULT NOW()             |
 
-**Role constraints:** Only `attendee` and `organizer` are allowed.
+**Role validation:** The role must be either `attendee` or `organizer`.
 
 ### 3.2 Events Table
 
-The `events` table stores event information, including capacity, ticket price, and organizer details.
+The `events` table stores event details, ticket prices, seat availability, and organizer information.
 
 | Attribute       | Data Type     | Constraints                               |
 | --------------- | ------------- | ----------------------------------------- |
-| id              | INTEGER       | Primary Key, Auto Increment               |
+| id              | INTEGER       | PK, Identity                              |
 | title           | VARCHAR(200)  | NOT NULL                                  |
 | description     | TEXT          | NOT NULL                                  |
 | category        | VARCHAR(50)   | NOT NULL                                  |
@@ -66,21 +69,27 @@ The `events` table stores event information, including capacity, ticket price, a
 | total_seats     | INTEGER       | NOT NULL, CHECK > 0                       |
 | available_seats | INTEGER       | NOT NULL, CHECK between 0 and total_seats |
 | price           | NUMERIC(10,2) | NOT NULL, CHECK >= 0                      |
-| organizer_id    | INTEGER       | Foreign Key, NOT NULL                     |
+| organizer_id    | INTEGER       | FK, NOT NULL                              |
 | created_at      | TIMESTAMPTZ   | NOT NULL, DEFAULT NOW()                   |
 | updated_at      | TIMESTAMPTZ   | NOT NULL, DEFAULT NOW()                   |
 
 **Foreign Key:** `organizer_id` references `users(id)`.
 
+**Business rules:**
+
+- Available seats initially equal total seats.
+- Each event must have one organizer.
+- The organizer must have the `organizer` role.
+
 ### 3.3 Bookings Table
 
-The `bookings` table stores ticket booking information for each event.
+The `bookings` table stores ticket booking records and payment totals.
 
 | Attribute      | Data Type     | Constraints                          |
 | -------------- | ------------- | ------------------------------------ |
-| id             | INTEGER       | Primary Key, Auto Increment          |
-| event_id       | INTEGER       | Foreign Key, NOT NULL                |
-| attendee_id    | INTEGER       | Foreign Key, NOT NULL                |
+| id             | INTEGER       | PK, Identity                         |
+| event_id       | INTEGER       | FK, NOT NULL                         |
+| attendee_id    | INTEGER       | FK, NOT NULL                         |
 | tickets_booked | INTEGER       | NOT NULL, CHECK > 0                  |
 | total_price    | NUMERIC(10,2) | NOT NULL, CHECK >= 0                 |
 | status         | VARCHAR(20)   | NOT NULL, DEFAULT 'confirmed', CHECK |
@@ -92,68 +101,84 @@ The `bookings` table stores ticket booking information for each event.
 - `event_id` references `events(id)`.
 - `attendee_id` references `users(id)`.
 
-**Status constraints:** Only `confirmed` and `cancelled` are allowed.
+**Status validation:** Only `confirmed` and `cancelled` are allowed.
+
+**Business rules:**
+
+- Both attendees and organizers can make bookings.
+- An organizer cannot book their own event.
+- Confirmed bookings reduce available seats.
+- Cancelled bookings restore available seats.
+- The original booking total is preserved even if the event price changes.
 
 ## 4. Table Relationships
 
-The database contains three one-to-many (1:N) relationships.
+The EventHive database has three one-to-many (1:N) relationships.
 
-### Relationship 1: Users and Events
+### 4.1 Users and Events
 
-- One user (organizer) can create multiple events.
+- One organizer can organize zero or more events.
 - Each event belongs to exactly one organizer.
-- `events.organizer_id` references `users.id`.
-- Cardinality: Users (1) → Events (N).
+- Foreign Key: `events.organizer_id` references `users.id`.
+- Relationship: Users (1) → Events (N).
 
-### Relationship 2: Users and Bookings
+### 4.2 Users and Bookings
 
-- One user can make multiple bookings.
+- One user can make zero or more bookings.
 - Each booking belongs to exactly one user.
-- `bookings.attendee_id` references `users.id`.
-- Cardinality: Users (1) → Bookings (N).
+- Foreign Key: `bookings.attendee_id` references `users.id`.
+- Relationship: Users (1) → Bookings (N).
 
-### Relationship 3: Events and Bookings
+### 4.3 Events and Bookings
 
-- One event can have multiple bookings.
+- One event can receive zero or more bookings.
 - Each booking belongs to exactly one event.
-- `bookings.event_id` references `events.id`.
-- Cardinality: Events (1) → Bookings (N).
+- Foreign Key: `bookings.event_id` references `events.id`.
+- Relationship: Events (1) → Bookings (N).
 
 ### Many-to-Many Relationship
 
 Users and events have a many-to-many (M:N) relationship through the `bookings` table.
 
-A user can book multiple events, and an event can receive bookings from multiple users. The `bookings` table resolves this many-to-many relationship.
+A user can attend multiple events, and an event can have multiple attendees. The `bookings` table connects users and events through the two relationships described above.
+
+The organizer relationship is separate from the attendance relationship.
 
 ## 5. Entity Relationship Diagram (ERD)
 
-The EventHive database ERD illustrates the three tables, their attributes, primary keys, foreign keys, constraints, and relationships.
+The following ERD illustrates the three database tables, their attributes, primary keys, foreign keys, constraints, and relationships.
 
-**ERD Viewable Link:**
+**DrawSQL Viewable Link:**
 
 ---//---
 
 ## 6. SQL Queries and Explanations
 
-The following four PostgreSQL queries generate reports based on the EventHive database.
+The following four PostgreSQL queries generate reports for the EventHive database.
 
 ### Query 1: Booking History
 
+**Required columns:** `booking_id`, `attendee_name`, `event_id`, `event_title`, `tickets_booked`, `total_price`, `status`.
+
 **Explanation:**
 
-This query retrieves the complete booking history by joining the `users`, `events`, and `bookings` tables using `INNER JOIN`.
+This query retrieves every booking record, including confirmed and cancelled bookings.
 
-It displays the booking ID, attendee name, event ID, event title, number of tickets booked, original booking total, and booking status.
+It uses `INNER JOIN` to connect the `bookings`, `users`, and `events` tables. The attendee's name is retrieved from the `users` table, while event information comes from the `events` table.
 
-Both confirmed and cancelled bookings are included. Results are ordered by booking ID in ascending order.
+The query displays the booking ID, attendee name, event ID, event title, number of tickets, original booking total, and booking status.
+
+The results are ordered by booking ID in ascending order.
 
 ### Query 2: Events with No Booking History
+
+**Required columns:** `event_id`, `title`, `category`.
 
 **Explanation:**
 
 This query identifies events that have never received any booking.
 
-It uses the `NOT EXISTS` operator to check whether an event has any matching record in the `bookings` table.
+It uses the `NOT EXISTS` operator to check whether a matching booking record exists for each event.
 
 An event with only cancelled bookings is not considered an event with no booking history because its booking records still exist.
 
@@ -161,51 +186,65 @@ The results are ordered by event ID in ascending order.
 
 ### Query 3: Available Tech Events
 
+**Required columns:** `event_id`, `title`, `available_seats`, `price`.
+
 **Explanation:**
 
-This query retrieves technology-related events that have available seats and start on or after February 1, 2027, at 09:00 AM Dhaka time.
+This query retrieves technology-related events that have at least one available seat and start on or after February 1, 2027, at 09:00 AM Dhaka time.
 
-It uses the `WHERE` clause with multiple conditions and the `AND` operator to filter the records.
+It uses the `WHERE` clause with multiple conditions connected by the `AND` operator.
 
-The results display the event ID, title, available seats, and ticket price. Events are ordered by starting date and then event ID, both in ascending order.
+The fixed timestamp ensures that the same cutoff is used regardless of when the query is executed.
+
+The results are sorted by event date and then event ID, both in ascending order.
 
 ### Query 4: Ticket Sales and Revenue
 
+**Required columns:** `event_id`, `title`, `confirmed_bookings`, `tickets_sold`, `revenue`.
+
 **Explanation:**
 
-This query calculates ticket sales and revenue for events that have more than two confirmed bookings.
+This query generates a ticket sales and revenue report for events with more than two confirmed bookings.
 
-It uses `COUNT()` to calculate the number of confirmed bookings and `SUM()` to calculate total tickets sold and revenue.
+It uses the `WHERE` clause to exclude cancelled bookings before aggregation.
 
-The `WHERE` clause excludes cancelled bookings, while `GROUP BY` groups records by individual events. The `HAVING` clause filters events with more than two confirmed bookings.
+The `COUNT()` function calculates the number of confirmed bookings, while the `SUM()` function calculates total tickets sold and total revenue.
 
-Revenue is calculated using the original `total_price` stored in each booking.
+The `GROUP BY` clause groups the results by event ID and title. Grouping by event ID ensures that different events with the same title remain separate.
 
-The results are ordered by revenue in descending order. If two events have the same revenue, the event with the smaller ID appears first.
+The `HAVING` clause filters events that have more than two confirmed bookings.
+
+Revenue is calculated using the original `total_price` stored in confirmed bookings.
+
+Finally, the results are ordered by revenue in descending order, followed by event ID in ascending order.
 
 ## 7. Viva Video
 
 The viva video contains answers to all four assignment questions.
 
-## **Video Link:**
+**Video Link:**
 
 ---//---
 
 ---//---
 
----//--
+---//---
 
 The four questions cover:
 
-1. Primary Keys
-2. Foreign Keys
-3. WHERE vs HAVING
-4. INNER JOIN vs LEFT JOIN
+1. Primary Keys — Properties and identification of records.
+2. Foreign Keys — Referential integrity and table relationships.
+3. Filtering — Differences between WHERE and HAVING.
+4. Joins — Differences between INNER JOIN and LEFT JOIN.
+
+Each answer is recorded with the camera on and kept within the required 2–4 minute duration.
 
 ## 8. Conclusion
 
-The EventHive database design demonstrates the practical application of relational database concepts using PostgreSQL. Through three interconnected tables, the system maintains data consistency and supports event management and ticket booking operations.
+The EventHive database demonstrates the practical application of relational database design and PostgreSQL.
 
-The four SQL queries demonstrate the use of joins, subqueries, filtering, grouping, and aggregate functions to generate meaningful reports.
+The three interconnected tables maintain relationships between users, events, and bookings. The database design also addresses important business rules, including seat availability, booking cancellation, and historical ticket prices.
 
-This assignment helped strengthen my understanding of database design, relationships, constraints, and SQL query writing.
+The four SQL reports demonstrate the use of INNER JOIN, NOT EXISTS, WHERE, GROUP BY, HAVING, COUNT, and SUM.
+
+Through this assignment, I strengthened my understanding of database relationships, constraints, and SQL reporting.
