@@ -148,9 +148,13 @@ The organizer relationship is separate from the attendance relationship.
 
 The following ERD illustrates the three database tables, their attributes, primary keys, foreign keys, constraints, and relationships.
 
-**DrawSQL Viewable Link:**
+## **DrawSQL Viewable Link:**
 
----//---
+---
+
+https://drawsql.app/teams/taifur-rahman/diagrams/eventhive-db
+
+---
 
 ## 6. SQL Queries and Explanations
 
